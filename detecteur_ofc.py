@@ -51,10 +51,28 @@ def detecter_ofc(nom_fichier):
         ).mean()
     )
 
-    # 4. Comparaison avec le seuil
-    depassement = (rms > seuil_rms).astype(int)
+    # 4. Estimation de la fréquence par les passages par zéro
 
-    # 5. Confirmation : le seuil doit être dépassé
+    passages_zero = (
+        oscillation * oscillation.shift(1) < 0
+    ).astype(int)
+
+    nombre_passages = passages_zero.rolling(
+        window=fe,
+        min_periods=fe
+    ).sum()
+
+    frequence_estimee = nombre_passages / 2
+
+    # 5. Vérification du RMS et de la fréquence
+
+    depassement = (
+        (rms > seuil_rms)
+        & (frequence_estimee >= 1.5)
+        & (frequence_estimee <= 10)
+    ).astype(int)
+
+    # 6. Confirmation : le seuil doit être dépassé
     # pendant au moins 0,5 seconde consécutive
     confirmation_rms = (
         depassement.rolling(
@@ -150,3 +168,55 @@ plt.grid()
 plt.legend()
 plt.tight_layout()
 plt.show()
+
+# TEST DE FORTE ACTIVITE DU PILOTE
+
+print("\n=== TEST : FORTE ACTIVITE DU PILOTE ===")
+
+temps, signal, rms, alarme = detecter_ofc(
+    "test_activite_pilote.csv"
+)
+
+# TEST DE PANNE AU CHANGEMENT DE PHASE
+
+print("\n=== TEST : CHANGEMENT DE PHASE ===")
+
+temps, signal, rms, alarme = detecter_ofc(
+    "test_changement_phase.csv"
+)
+
+# TEST DES RAFALES
+print("\n=== TEST : RAFALES ===")
+temps, signal, rms, alarme = detecter_ofc("test_rafales.csv")
+
+# TEST OFC PENDANT UNE RAFALE
+print("\n=== TEST : OFC PENDANT UNE RAFALE ===")
+temps, signal, rms, alarme = detecter_ofc(
+    "test_ofc_pendant_rafale.csv"
+)
+
+# TEST DU FLUTTER
+print("\n=== TEST : FLUTTER ===")
+temps, signal, rms, alarme = detecter_ofc("test_flutter.csv")
+
+# TEST DU DEFAUT MODULE
+print("\n=== TEST : DEFAUT MODULE ===")
+temps, signal, rms, alarme = detecter_ofc("test_defaut_module.csv")
+
+
+print("\n=== TEST RMS PROGRESSIF ===")
+temps, signal, rms, alarme = detecter_ofc("test_panne_progressive.csv")
+
+print("RMS à 61 s :", rms.iloc[6100])
+print("RMS à 62 s :", rms.iloc[6200])
+print("RMS à 63 s :", rms.iloc[6300])
+print("RMS à 64 s :", rms.iloc[6400])
+print("RMS à 65 s :", rms.iloc[6500])
+
+
+
+
+
+
+
+
